@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -93,6 +94,7 @@ sealed class Aurora : Control {
 #if MOVIE
     public System.IO.Stream output;
     public volatile bool complete;
+    public int[] stills;
     int frame;
     byte[] rgb;
 #endif
@@ -162,7 +164,13 @@ sealed class Aurora : Control {
         int w=0,h=0,count=0;
         double last=clock.Elapsed.TotalSeconds;
         double[] samples=new double[512];
-        float heat=0,kick=0,phase=0;
+        // A later reading must not erase a wave that's still travelling.
+        // The detector spaces events at least six samples apart.
+        const int slots=4;
+        float[] starts=new float[slots],powers=new float[slots];
+        float previous=-20,heat=0,kick=0,pulse=0;
+        double phase=0;
+        int next=0;
         while(!stop){
             if(paused||width<=1||height<=1){Thread.Sleep(30);last=clock.Elapsed.TotalSeconds;count=0;continue;}
             if(w!=width||h!=height){
@@ -177,31 +185,57 @@ sealed class Aurora : Control {
             float dt=(float)Math.Min(.04,now-last);
             if(count<samples.Length)samples[count++]=(now-last)*1000;
             last=now;
-            float age=(float)now-impact,small=(float)now-ripple;
+            float seconds=(float)now,hit=impact,small=seconds-ripple;
             #if MOVIE
             dt=1f/60;
-            float seconds=frame*dt;
-            age=seconds-(seconds>=5.15f?5.15f:seconds>=1.40f?1.40f:-10);
-            small=age;force=seconds>=5.15f?1.29f:1;
+            seconds=frame*dt;
+            hit=seconds>=5.85f?5.85f:seconds>=5.05f?5.05f:seconds>=1.80f?1.80f:-20;
+            small=seconds-hit;force=seconds>=5.85f?1.30f:seconds>=5.05f?.85f:1.10f;
 #endif
-            float goal=Math.Max(0,Math.Min(1,(2-age)*1.45f));
-            heat+=(goal-heat)*(1-(float)Math.Exp(-dt*20));
-            kick+=((float)(force*Math.Exp(-Math.Max(0,age)*2.2))-kick)*(1-(float)Math.Exp(-dt*24));
-            phase+=dt*(1+.42f*kick);
+            if(previous!=hit){
+                previous=hit;
+                if(hit<0)Array.Clear(powers,0,slots);
+                else {
+                    starts[next]=hit;powers[next]=force;next=(next+1)%slots;
+                }
+            }
+            float age=Math.Max(0,seconds-hit);
+            float goal=Math.Max(0,Math.Min(1,(1.54f-age)*1.46f));
+            heat+=(goal-heat)*(1-(float)Math.Exp(-dt*26));
+            kick+=((float)(force*Math.Exp(-age*3.1))-kick)*(1-(float)Math.Exp(-dt*19));
+            float swell=small>=0 && small<.62f?(float)(Math.Sin(small*5.067)*Math.Exp(-small*3)):0;
+            pulse+=(swell-pulse)*(1-(float)Math.Exp(-dt*18));
+            phase+=dt*(1+.72f*kick);
+#if MOVIE
+            if(stills!=null && Array.IndexOf(stills,frame)<0){
+                if(++frame>stills.Max()){complete=true;return;}
+                continue;
+            }
+#endif
+            float time=(float)phase;
             bind(F,fbo);glBindTexture(T,0);glClear(0x4000);glEnable(0x0BE2);
             use(field);
-            uniform(scene,w,h,phase,heat);
-            uniform(paramsId,age,kick,small,force);
-            glDrawArrays(0,0,157696);
+            uniform(scene,w,h,time,heat);
+            uniform(paramsId,age,kick,pulse,0);
+            glDrawArrays(0,0,178000);
+            for(int i=0;i<slots;i++){
+                float travel=seconds-starts[i];
+                if(powers[i]<=0 || travel<0 || travel>=1.92f)continue;
+                uniform(paramsId,travel,kick,pulse,powers[i]);
+                glDrawArrays(0,178000,84000);
+            }
             bind(F,0);glDisable(0x0BE2);
             glBindTexture(T,texture);mip(T);
-            use(resolve);uniform(tone,w,h,phase,heat);glDrawArrays(4,0,3);
+            use(resolve);uniform(tone,w,h,time,kick);glDrawArrays(4,0,3);
 #if MOVIE
-            if(rgb==null)rgb=new byte[w*h*4];
-            var handle=GCHandle.Alloc(rgb,GCHandleType.Pinned);
-            try{glReadPixels(0,0,w,h,0x80E1,0x1401,handle.AddrOfPinnedObject());}
-            finally{handle.Free();}
-            output.Write(rgb,0,rgb.Length);
+            if(stills!=null)Save("still-"+frame+".png",w,h);
+            else{
+                if(rgb==null)rgb=new byte[w*h*4];
+                var handle=GCHandle.Alloc(rgb,GCHandleType.Pinned);
+                try{glReadPixels(0,0,w,h,0x80E1,0x1401,handle.AddrOfPinnedObject());}
+                finally{handle.Free();}
+                output.Write(rgb,0,rgb.Length);
+            }
             if(++frame>=480){complete=true;return;}
 #endif
             if(diagnostic&&capture!=null){

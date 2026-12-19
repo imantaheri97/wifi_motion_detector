@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 #version 330 compatibility
 out vec2 uv;
 void main(){

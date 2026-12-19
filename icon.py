@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from PIL import Image, ImageDraw
 import math
 im=Image.new('RGBA',(2048,2048))

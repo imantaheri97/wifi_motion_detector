@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -5,7 +6,7 @@ using System.Windows.Forms;
 class RemoveAstra {
     [STAThread] static void Main(){
         try{
-            Process.Start(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),"/x {1073DF28-AC61-4B36-9919-96AB02FA203D} /norestart");
+            Process.Start(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),"/x {2E51F98C-1307-475B-885B-77F562DB7406} /norestart");
         }catch(Exception ex){MessageBox.Show(ex.Message,"آسترا");}
     }
 }

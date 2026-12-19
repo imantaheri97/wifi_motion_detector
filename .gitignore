@@ -1,0 +1,10 @@
+/work/
+/dist/
+/*.exe
+/*.mp4
+/__pycache__/
+/gpu-test.txt
+/still-*.png
+/preview.png
+/flat.png
+/focus.png

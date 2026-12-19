@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -7,10 +8,11 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Threading.Tasks;
+[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Iman Taheri | MIT License")]
 [assembly: System.Reflection.AssemblyTitle("Astra Wi-Fi Motion")]
 [assembly: System.Reflection.AssemblyProduct("Astra Wi-Fi Motion")]
-[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
 
 class Radio {
     [DllImport("wlanapi.dll")] static extern int WlanOpenHandle(int ver, IntPtr reserved,out int negotiated,out IntPtr handle);
@@ -147,18 +149,26 @@ class Astra:Form {
             surface.capture="gpu-blue.png";
             stage=clock.ElapsedMilliseconds+600;
         }else if(step==1){
-            surface.force=1;surface.impact=(float)clock.Elapsed.TotalSeconds;
-            stage=clock.ElapsedMilliseconds+390;
+            TestPulse(1.1f);stage=clock.ElapsedMilliseconds+520;
         }else if(step==2){
-            surface.capture="gpu-fire.png";stage=clock.ElapsedMilliseconds+2300;
+            surface.capture="gpu-fire.png";stage=clock.ElapsedMilliseconds+280;
         }else if(step==3){
+            TestPulse(.95f);stage=clock.ElapsedMilliseconds+700;
+        }else if(step==4){
+            TestPulse(1.35f);stage=clock.ElapsedMilliseconds+750;
+        }else if(step==5){
             report+="Window: "+surface.fps+" fps p95 "+surface.p95+" ms"+Environment.NewLine;
-            Toggle();stage=clock.ElapsedMilliseconds+3200;
+            Toggle();stage=clock.ElapsedMilliseconds+600;
+        }else if(step==6 || step==7 || step==8){
+            TestPulse(step==7?.95f:1.35f);stage=clock.ElapsedMilliseconds+710;
         }else{
             report+="Full: "+surface.fps+" fps p95 "+surface.p95+" ms"+Environment.NewLine;
             System.IO.File.WriteAllText("gpu-test.txt",report);Toggle();Close();return;
         }
         step++;
+    }
+    void TestPulse(float weight){
+        surface.force=weight;surface.ripple=surface.impact=(float)clock.Elapsed.TotalSeconds;
     }
     readonly Waves waves=new Waves();
     double rippleStart=-20,eventStart=-20,strength;
@@ -175,6 +185,7 @@ class Astra:Form {
         if(d.events>before){
             eventStart=clock.Elapsed.TotalSeconds;
             strength=Math.Min(1.35,.62+Math.Abs(d.delta)*.14);
+            waves.Launch(eventStart,strength);
             if(surface!=null){surface.force=(float)strength;surface.impact=(float)eventStart;}
         }
     }
@@ -196,8 +207,15 @@ class Astra:Form {
     }
     void Reset(){
         epoch++; tick=0; due=0; rippleStart=eventStart=-10;strength=0;
-        d=new Detector{level=d.level};if(surface!=null)surface.impact=surface.ripple=-20;
+        d=new Detector{level=d.level};waves.Reset();
+        if(surface!=null)surface.impact=surface.ripple=-20;
         error="در حال بررسی اتصال";
+        // Demo data has a known baseline. Do not make the user wait through
+        // the live radio's calibration when previewing the animation.
+        if(demo){
+            for(int i=0;i<Detector.BaseCount;i++)d.Add(-52);
+            tick=((Detector.BaseCount+59)/60)*60;
+        }
     }
     async void Poll(){
         if(busy || clock.ElapsedMilliseconds<due)return;
@@ -326,13 +344,13 @@ class Astra:Form {
         var frame=surface==null?waves.Render(now,now-eventStart,now-rippleStart,strength):null;
         if(full){
             float w=Math.Min(ClientSize.Width*1.14f,ClientSize.Height*2.3f),h=w*380/1080;
-            if(frame!=null)g.DrawImage(frame,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);
+            if(frame!=null)Waves.Draw(g,frame,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);
             if(!measuring&&(demo||!has||d.remaining>0))Rtl(g,demo?"نمایش آزمایشی":has?"در حال تنظیم محیط":error,ClientSize.Width-32,35,18,muted);
             return;
         }
+        if(frame!=null)Waves.Draw(g,frame,(ClientSize.Width-1000*ScaleUI)/2,ClientSize.Height*.5f-292*ScaleUI,1000*ScaleUI,352*ScaleUI);
         g.TranslateTransform((ClientSize.Width-1000*ScaleUI)/2,(ClientSize.Height-700*ScaleUI)/2);
         g.ScaleTransform(ScaleUI,ScaleUI);
-        if(frame!=null)g.DrawImage(frame,0,58,1000,352);
         g.DrawImage(logo,913,19,48,48);
         Rtl(g,"آسترا",901,42,25,white,true);
         using(var pen=new Pen(line))g.DrawLine(pen,812,29,812,55);
@@ -408,8 +426,9 @@ class Astra:Form {
                 app.demo=true;
                 for(int i=0;i<445;i++)app.AcceptSignal(Sample(i));
                 app.eventStart=app.clock.Elapsed.TotalSeconds-.38;
+                app.waves.Reset();app.waves.Launch(app.eventStart,app.strength);
                 app.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));img.Save("preview.png");
-                app.Reset();app.demo=false;
+                app.demo=false;app.Reset();
                 for(int i=0;i<160;i++)app.AcceptSignal(-52);
                 app.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));img.Save("flat.png");
                 app.full=true;
@@ -422,7 +441,9 @@ class Astra:Form {
             catch(System.ComponentModel.Win32Exception ex){return 1000+ex.NativeErrorCode;}
             catch{return 99;}
         }
-        Application.Run(new Astra{measuring=args.Contains("--gpu-test"),softwareOnly=args.Contains("--software")});
+        var window=new Astra{measuring=args.Contains("--gpu-test"),softwareOnly=args.Contains("--software")};
+        if(args.Contains("--demo")&&!window.measuring){window.demo=true;window.Reset();}
+        Application.Run(window);
         return 0;
     }
 }

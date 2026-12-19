@@ -1,5 +1,7 @@
+// SPDX-License-Identifier: MIT
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
@@ -9,10 +11,17 @@ sealed class Waves : IDisposable {
     const int W=1080,H=380,Q=W/4,N=Q*(H/4);
     readonly float[] light=new float[W*H], halo=new float[N],buffer=new float[N];
     readonly int[] pixels=new int[W*H],palette=new int[4096];
-    readonly Bitmap frame=new Bitmap(W,H,PixelFormat.Format32bppRgb);
+    readonly Bitmap frame=new Bitmap(W,H,PixelFormat.Format32bppPArgb);
     const int Steps=360;
     readonly double[] sn=new double[Steps],cs=new double[Steps];
     readonly float[] jitter=new float[65536];
+    readonly double[] starts=new double[4], amplitudes=new double[4];
+    int next;
+    public void Reset(){Array.Clear(amplitudes,0,amplitudes.Length);}
+    public void Launch(double time,double strength){
+        starts[next]=time;amplitudes[next]=strength;
+        next=(next+1)%starts.Length;
+    }
     public Waves(){
         var rnd=new Random(7);
         for(int i=0;i<jitter.Length;i++)jitter[i]=(float)(rnd.NextDouble()+rnd.NextDouble()+rnd.NextDouble()-1.5);
@@ -51,15 +60,15 @@ sealed class Waves : IDisposable {
         Blur(2); Blur(4); Blur(3);
         for(int i=0;i<palette.Length;i++){
             double s=i/200.0;
-            double r=(1-heat)*(.095*s+.036*s*s)+heat*1.58*s;
-            double g=(1-heat)*(.62*s)+heat*(.27*s+.018*s*s);
-            double b=(1-heat)*(1.22*s)+heat*(.036*s+.004*s*s);
-            palette[i]=((8+Tone(r))<<16)|((10+Math.Min(245,Tone(g)))<<8)|(Math.Min(255,18+Tone(b)));
+            double r=(1-heat)*(.12*s+.07*s*s)+heat*1.5*s;
+            double g=(1-heat)*(.56*s)+heat*(.23*s+.027*s*s);
+            double b=(1-heat)*(1.18*s)+heat*(.016*s+.006*s*s);
+            palette[i]=unchecked((int)0xff000000)|((8+Tone(r))<<16)|((10+Math.Min(245,Tone(g)))<<8)|(Math.Min(255,18+Tone(b)));
         }
         for(int y=0;y<H;y++){
             int k=y*W;
             int l=(y>>2)*Q;
-            float fade=Math.Min(1f,Math.Min(y,H-1-y)/48f);
+            float fade=Math.Min(1f,Math.Max(0,Math.Min(y,H-1-y)-32)/48f);
             for(int x=0;x<W;x++,k++){
                 float a=light[k]; int j=l+(x>>2),nx=x<W-4?1:0,ny=y<H-4?Q:0;
                 float fx=(x&3)*.25f,fy=(y&3)*.25f;
@@ -69,15 +78,15 @@ sealed class Waves : IDisposable {
                 pixels[k]=palette[ix<0?0:ix>4095?4095:ix];
             }
         }
-        var bits=frame.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,PixelFormat.Format32bppRgb);
+        var bits=frame.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,frame.PixelFormat);
         try{Marshal.Copy(pixels,0,bits.Scan0,pixels.Length);}finally{frame.UnlockBits(bits);}
     }
     public Bitmap Render(double time,double age,double ripple,double strength){
         Array.Clear(light,0,light.Length);Array.Clear(halo,0,halo.Length);
-        double heat=age<0?0:Math.Min(1,Math.Max(0,(2.05-age)*1.4));
-        double burst=heat*strength*Math.Exp(-age*.95);
-        double flicker=ripple<1.1?Math.Exp(-ripple*2.8):0;
-        double t=time*1.6;
+        double heat=age<0?0:Math.Min(1,Math.Max(0,(1.83-age)*1.95))*(1-Math.Exp(-age*26));
+        double burst=heat*strength*Math.Exp(-age*3.1);
+        double flicker=ripple>=0&&ripple<.62?Math.Sin(ripple*5.067)*Math.Exp(-ripple*3):0;
+        double t=time*1.55;
         int ri=0;
         // The broad wave continues to move even when the radio repeats one reading.
         for(int i=0;i<490;i++){
@@ -95,26 +104,63 @@ sealed class Waves : IDisposable {
             double wobble=6*Math.Sin(3*a+t)+5*Math.Cos(5*a-t*1.3)+3*Math.Sin(11*a+t*2);
             double ridge=12*Math.Sin(3*a+t*.66)+7*Math.Cos(6*a-t)+4*Math.Sin(9*a+t*.5);
             double side=Math.Pow(Math.Abs(u),8);
-            double surge=(side*55+ridge*.9+22)*burst;
+            double surge=(side*18+ridge*.45+9)*burst;
             double twinkle=.65+.35*Math.Cos(5*a-2*t);
-            for(int layer=0;layer<3;layer++){
-                double radius=layer==0?107+wobble+8*Math.Sin(t)+flicker*12:
-                    layer==1?190+wobble*1.6+14*Math.Cos(t*.65):155+Math.Min(1.6,age)*164;
-                if(layer==2 && heat<=0){ri+=52;continue;}
+            for(int layer=0;layer<2;layer++){
+                double radius=layer==0?111+wobble+8*Math.Sin(t)+flicker*12:
+                    190+wobble*1.6+14*Math.Cos(t*.65);
                 double x=540+radius*u+6*Math.Cos(t*.6);
                 double y=195+radius*v*.30+ridge*(layer==0?1:1.5)-surge;
-                double density=layer==0?.82+twinkle*.8:layer==1?.27+side*.44+burst*.75:heat*.68*Math.Exp(-age);
+                double density=layer==0?.71+twinkle*.61:(.27+side*.44)*(1-.9*heat);
                 double width=layer==0?6+3*twinkle:13+burst*9;
-                int count=layer==0?38:layer==1?33:26;
+                int count=layer==0?38:33;
                 for(int j=0;j<count;j++){
                     double m=jitter[ri++&65535],n=jitter[ri++&65535];
                     double fuzz=1+Math.Abs(n)*1.2;
-                    double rise=burst*(18+side*62)*Math.Pow(j/(double)count,2);
+                    double rise=(18+burst*32)*j*j/(count*count);
                     Dot(x+m*width*fuzz,y+n*width+rise,density*(.45+twinkle)*(.82+.35*m));
                 }
             }
         }
+        // Keep the jitter indices of the stationary rings independent of
+        // the number of travelling fronts, even when two events overlap.
+        for(int slot=0;slot<starts.Length;slot++){
+            double elapsed=time-starts[slot], power=amplitudes[slot];
+            if(power<=0 || elapsed<0 || elapsed>=1.92)continue;
+            double q=elapsed/1.92, path=q*(1.16-.16*q);
+            double envelope=power*Math.Min(1,elapsed*7)*Math.Min(1,(1.92-elapsed)*.9);
+            double rise=Math.Min(1,elapsed*2.6)*Math.Min(1,(1.92-elapsed)*.82);
+            ri=slot*12403;
+            for(int i=0;i<Steps;i++){
+                double a=i*Math.PI*2/Steps,u=cs[i],v=sn[i];
+                double curl=13*Math.Sin(3*a+t*.71)+8*Math.Cos(5*a-t)+4*Math.Sin(9*a+t);
+                double side=u*u*u*u;
+                double radius=110+path*(374+58*power)+curl;
+                double x=540+radius*u;
+                double y=191+radius*v*(.30-path*.12)-curl-rise*power*(15+42*side+curl*.7);
+                for(int j=0;j<52;j++){
+                    double m=jitter[ri++&65535],n=jitter[ri++&65535],skirt=j/52.0;
+                    double offset=m*(11+24*path+skirt*42);
+                    Dot(x+u*offset+4*n,y+n*(11+path*19)+v*offset*.24+skirt*skirt*(25+rise*45),
+                        envelope*(.40+.44*side)*(1-.55*skirt));
+                }
+            }
+        }
         Finish(heat);return frame;
+    }
+    // The points already have subpixel weights and a blur at native resolution.
+    // Avoid the slow GDI+ bilinear enlargement path on large displays.
+    public static void Draw(Graphics g,Bitmap image,float x,float y,float width,float height){
+        if(width<=image.Width){
+            g.DrawImage(image,x,y,width,height);return;
+        }
+        var saved=g.Save();
+        try{
+            g.InterpolationMode=InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
+            g.CompositingMode=CompositingMode.SourceCopy;
+            g.DrawImage(image,x,y,width,height);
+        }finally{g.Restore(saved);}
     }
     public void Dispose(){frame.Dispose();}
 }

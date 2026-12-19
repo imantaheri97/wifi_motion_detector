@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Build a self-contained, per-user MSI with the Windows Installer API."""
 from pathlib import Path
 from ctypes import WinDLL, c_uint, c_void_p, byref
@@ -37,8 +38,8 @@ def blob(table,key,filename):
     call('ViewClose',view)
     for h in (view,rec):call('CloseHandle',h)
 props={
-'ProductName':'Astra Wi-Fi Motion','Manufacturer':'Astra','ProductVersion':'1.0.2','ProductLanguage':'1033',
-'ProductCode':'{1073DF28-AC61-4B36-9919-96AB02FA203D}','UpgradeCode':'{94436D09-0C24-4571-8558-D0E410B17D97}',
+'ProductName':'Astra Wi-Fi Motion','Manufacturer':'Astra','ProductVersion':'1.1.0','ProductLanguage':'1033',
+'ProductCode':'{2E51F98C-1307-475B-885B-77F562DB7406}','UpgradeCode':'{94436D09-0C24-4571-8558-D0E410B17D97}',
 'SecureCustomProperties':'OLD_ASTRA','ARPPRODUCTICON':'Astra.ico','ARPNOMODIFY':'1','DefaultUIFont':'Normal','DISABLEADVTSHORTCUTS':'1'}
 table('Property','Property Value','s72 l0','Property',props.items())
 table('Directory','Directory Directory_Parent DefaultDir','s72 S72 l255','Directory',[
@@ -53,15 +54,16 @@ table('Registry','Registry Root Key Name Value Component_','s72 i2 l255 L255 L0 
 table('FeatureComponents','Feature_ Component_','s38 s72','Feature_ Component_', [('Main','Application')])
 table('RemoveFile','FileKey Component_ FileName DirProperty InstallMode','s72 s72 L255 s72 i2','FileKey',[
 ('RemoveMenu','Application','','MENU',2),('RemoveHome','Application','','INSTALLDIR',2)])
-table('Upgrade','UpgradeCode VersionMin VersionMax Language Attributes Remove ActionProperty','s38 S20 S20 S255 i4 S255 s72','UpgradeCode VersionMin VersionMax Language Attributes',[(props['UpgradeCode'],'','1.0.2','',0,'','OLD_ASTRA')])
-files=['Astra.exe','OFL.txt','Guide.txt','Uninstall.exe']
+table('Upgrade','UpgradeCode VersionMin VersionMax Language Attributes Remove ActionProperty','s38 S20 S20 S255 i4 S255 s72','UpgradeCode VersionMin VersionMax Language Attributes',[(props['UpgradeCode'],'','1.1.0','',0,'','OLD_ASTRA')])
+files=['Astra.exe','OFL.txt','Guide.txt','Uninstall.exe','LICENSE.txt']
+shutil.copyfile(root/'LICENSE','LICENSE.txt')
 shutil.copyfile(root/'OFL.txt','OFL.txt')
 shutil.copyfile(root/'Guide.txt','Guide.txt')
 table('File','File Component_ FileName FileSize Version Language Attributes Sequence','s72 s72 l255 i4 S72 S20 I2 i2','File',[
-(f,'Application','UNINST.EXE|Uninstall.exe' if f=='Uninstall.exe' else f,Path(f).stat().st_size,'1.0.2.0' if i==1 else '','',512,i) for i,f in enumerate(files,1)])
+(f,'Application','UNINST.EXE|Uninstall.exe' if f=='Uninstall.exe' else f,Path(f).stat().st_size,'1.1.0.0' if i==1 else '','',512,i) for i,f in enumerate(files,1)])
 Path('build.ddf').write_text('.OPTION EXPLICIT\n.Set CabinetNameTemplate=astra.cab\n.Set DiskDirectory1=.\n.Set CompressionType=MSZIP\n.Set Cabinet=on\n.Set Compress=on\n'+'\n'.join(files)+'\n')
 subprocess.run(['makecab.exe','/F','build.ddf'],check=True)
-table('Media','DiskId LastSequence DiskPrompt Cabinet VolumeLabel Source','i2 i4 L64 S255 S32 S72','DiskId',[(1,4,'','#astra.cab','','')])
+table('Media','DiskId LastSequence DiskPrompt Cabinet VolumeLabel Source','i2 i4 L64 S255 S32 S72','DiskId',[(1,len(files),'','#astra.cab','','')])
 blob('_Streams','astra.cab','astra.cab')
 table('Icon','Name Data','s72 v0','Name',[])
 blob('Icon','Astra.ico',root/'Astra.ico')
@@ -86,7 +88,7 @@ for page,heading,body,ok in [
 ('Welcome','نصب آسترا','برنامه برای حساب فعلی شما نصب می‌شود. میانبرهای آسترا روی دسکتاپ و در منوی شروع قرار می‌گیرند. برای پایش زنده به اتصال وای‌فای نیاز دارید.','نصب'),
 ('Done','نصب کامل شد','آسترا را از دسکتاپ یا منوی شروع باز کنید. اگر نمایش تصویر مشکل داشت از حالت سازگار در منوی شروع استفاده کنید.','پایان')]:
     end=page=='Done'
-    dialogs.append((page,50,50,350,174,3,'Astra Wi-Fi Motion   1.0.2','OK','OK','OK' if end else 'Cancel'))
+    dialogs.append((page,50,50,350,174,3,'Astra Wi-Fi Motion   1.1.0','OK','OK','OK' if end else 'Cancel'))
     controls.extend([(page,'Title','Text',19,14,312,32,99,'','{\\Heading}'+heading,'',''),
                      (page,'Body','Text',19,51,312,70,99,'','{\\BodyText}'+body,'',''),
                      (page,'OK','PushButton',249,133,82,25,3,'',ok,'OK' if end else 'Cancel','')])
@@ -109,6 +111,5 @@ call('DatabaseCommit',db)
 call('CloseHandle',db)
 shutil.copyfile('stage.msi',out)
 print(out)
-
 
 

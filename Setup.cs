@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 using System;
 using System.IO;
 using System.Diagnostics;
@@ -6,14 +7,14 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Reflection;
-[assembly:AssemblyVersion("1.0.2.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
 [assembly:AssemblyProduct("Astra Wi-Fi Motion")]
 [assembly:AssemblyTitle("Astra Setup")]
 class Setup : Form {
     [DllImport("msi.dll",CharSet=CharSet.Unicode)] static extern int MsiQueryProductState(string code);
-    const string Old="{5E33E727-5CDE-49EE-A7F5-71FDF73F66D4}",Current="{1073DF28-AC61-4B36-9919-96AB02FA203D}";
+    const string Old="{5E33E727-5CDE-49EE-A7F5-71FDF73F66D4}",Current="{2E51F98C-1307-475B-885B-77F562DB7406}";
     static readonly string defaultPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Astra");
-    bool upgrading=MsiQueryProductState(Old)==5 || MsiQueryProductState("{FC9558AC-71CD-4A5F-A873-E7355A38E80D}")==5;
+    bool upgrading=MsiQueryProductState("{1073DF28-AC61-4B36-9919-96AB02FA203D}")==5 || MsiQueryProductState(Old)==5 || MsiQueryProductState("{FC9558AC-71CD-4A5F-A873-E7355A38E80D}")==5;
     bool busy,done;
     TextBox path=new TextBox();
     Button install=new Button(),browse=new Button(),cancel=new Button();
@@ -67,7 +68,7 @@ class Setup : Form {
         dir=ProtectDesktop(dir);
         if(dir.Length<4||dir.Length>220||File.Exists(dir))throw new Exception("یک پوشهٔ معتبر با مسیر کوتاه‌تر انتخاب کنید.");
         if(Directory.Exists(dir) && !(upgrade&&String.Equals(dir,defaultPath,StringComparison.OrdinalIgnoreCase))){
-            foreach(string name in new[]{"Astra.exe","Uninstall.exe","Guide.txt","OFL.txt"})
+            foreach(string name in new[]{"Astra.exe","Uninstall.exe","Guide.txt","OFL.txt","LICENSE.txt"})
                 if(File.Exists(Path.Combine(dir,name)))throw new Exception("فایلی با نام مشابه وجود دارد. پوشهٔ دیگری انتخاب کنید.");
         }
         return dir;
@@ -98,7 +99,7 @@ class Setup : Form {
             int result=await Task.Run(()=>{using(var proc=Process.Start(start)){proc.WaitForExit();return proc.ExitCode;}});
             if(result!=0&&result!=3010)throw new Exception("نصب انجام نشد. دسترسی نوشتن در پوشه و بسته بودن آسترا را بررسی کنید. کد "+result);
             bar.Value=85;status.Text="بررسی فایل‌های نصب‌شده";await Task.Yield();
-            foreach(string name in new[]{"Astra.exe","Uninstall.exe","Guide.txt","OFL.txt"})
+            foreach(string name in new[]{"Astra.exe","Uninstall.exe","Guide.txt","OFL.txt","LICENSE.txt"})
                 if(!File.Exists(Path.Combine(dest,name)))throw new Exception("فایل‌های نصب‌شده در مسیر انتخابی پیدا نشدند.");
             bar.Value=100;done=true;
             title.Text="آسترا نصب شد";

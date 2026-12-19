@@ -1,10 +1,10 @@
 # آسترا | Wi-Fi Motion Detector
 
-[دانلود نصب‌کنندهٔ ویندوز](https://github.com/imantaheri97/wifi_motion_detector/releases/latest/download/Astra-Setup-1.0.2.exe) · [همهٔ نسخه‌ها](https://github.com/imantaheri97/wifi_motion_detector/releases)
+[دانلود مستقیم آسترا 1.1.0 برای ویندوز](https://github.com/imantaheri97/wifi_motion_detector/raw/main/downloads/Astra-Setup-1.1.0.exe) · [همهٔ نسخه‌ها](https://github.com/imantaheri97/wifi_motion_detector/releases)
 
 <div dir="rtl">
 
-آسترا تغییرات قدرت سیگنال وای‌فای را به موج‌های نور تبدیل می‌کند. در حالت عادی ذرات آبی حرکت می‌کنند. وقتی تغییر از آستانه بگذرد، موج نارنجی می‌شود و زمان رویداد ثبت می‌شود.
+آسترا تغییرات قدرت سیگنال وای‌فای را به موج‌های نور تبدیل می‌کند. در حالت عادی، ذرات آبی دور حلقهٔ سفید حرکت می‌کنند. با هر رویداد، موجی طلایی از مرکز جدا می‌شود و به‌تدریج به رنگ نارنجی و قرمز درمی‌آید. موج‌های پیاپی می‌توانند هم‌زمان در تصویر پیش بروند. برای دیدن انیمیشن بدون اتصال به وای‌فای، «نمایش آزمایشی» را انتخاب کنید.
 
 </div>
 
@@ -12,6 +12,10 @@
 ![Astra — possible motion](gpu-fire.png)
 
 <div dir="rtl">
+
+## تغییرات نسخهٔ 1.1.0
+
+موج‌های نور حالا مستقل از هم حرکت می‌کنند. هستهٔ روشن هنگام عبور موج بیرونی به حرکت ادامه می‌دهد. نمایش آزمایشی بدون انتظار برای تنظیم اولیه شروع می‌شود و بزرگ‌نمایی در حالت سازگار سریع‌تر شده است. روش اندازه‌گیری همچنان RSSI است.
 
 ## نصب و آزمایش
 
@@ -26,6 +30,10 @@
 ## محدودیت و حریم خصوصی
 
 برنامه به‌صورت محلی قدرت سیگنال اتصال فعلی (RSSI) را از ویندوز می‌خواند. به دوربین، میکروفون یا حساب کاربری نیازی ندارد. نرخ به‌روزرسانی کارت شبکه و تداخل رادیویی می‌توانند باعث تأخیر، هشدار اشتباه یا از دست رفتن حرکت شوند. تعداد رویدادها تعداد افراد یا حرکات را مشخص نمی‌کند. این ابزار آزمایشی برای حفاظت از جان یا اموال مناسب نیست.
+
+## مجوز
+
+کد، مستندات و آثار اصلی آسترا تحت [مجوز MIT](LICENSE) منتشر می‌شوند. فونت‌های وزیرمتن تابع [مجوز SIL OFL 1.1](OFL.txt) هستند. نصب‌کننده هر دو متن را در پوشهٔ برنامه قرار می‌دهد.
 
 ## حذف
 
@@ -43,6 +51,13 @@ Use PowerShell 7 on 64-bit Windows with .NET Framework 4.8. The application embe
 .\build-release.ps1
 ~~~
 
-The installer is written to the **dist** directory. Run **Astra.exe --software** for the CPU renderer. The optional **--gpu-test** runs a short windowed and fullscreen benchmark and writes its results to the current directory.
+The installer is written to the **dist** directory. Run **Astra.exe --demo** for simulated input or **Astra.exe --software** for the CPU renderer. The optional **--gpu-test** runs a short windowed and fullscreen benchmark with overlapping waves and writes its results to the current directory.
+
+To render the 8-second 1080p preview at 60 fps, install the Python package `imageio-ffmpeg` and run the following in PowerShell.
+
+~~~powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:exe /define:MOVIE /optimize+ /out:Movie.exe /resource:flow.vert /resource:point.frag /resource:screen.vert /resource:light.frag Aurora.cs Movie.cs
+python movie.py
+~~~
 
 **Font credits** — [Vazirmatn](https://github.com/rastikerdar/vazirmatn) by the Vazirmatn Project Authors, distributed under the [SIL Open Font License 1.1](OFL.txt). This license covers the font files only.
