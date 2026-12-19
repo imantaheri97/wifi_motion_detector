@@ -18,7 +18,7 @@ jobs:
         run: |
           set -eu
           file=Astra-Setup-1.1.0.exe
-          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/downloads/$file?ref=$GITHUB_SHA" > "$file"
+          curl --fail --silent --show-error --retry 3 "https://raw.githubusercontent.com/$GH_REPO/$GITHUB_SHA/downloads/$file" -o "$file"
           echo "1ceb41937ef34da84362dbefbee71391f7368b9e9b23d37f725d99a622162baf  $file" | sha256sum --check
           gh release create v1.1.0 "$file" --target "$GITHUB_SHA" --title 'Astra 1.1.0 — آسترا برای ویندوز' --notes 'موج‌های سه‌بعدی مستقل، نمایش آزمایشی سریع و بهبود سرعت حالت سازگار.
 
