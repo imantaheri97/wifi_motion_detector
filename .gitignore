@@ -4,7 +4,17 @@
 /*.mp4
 /__pycache__/
 /gpu-test.txt
+/guard-test-error.txt
 /still-*.png
 /preview.png
 /flat.png
 /focus.png
+/exit-test.png
+/guardian[0-9].png
+*.dat
+*.log
+.env*
+*.pfx
+*.key
+*.user
+*.local

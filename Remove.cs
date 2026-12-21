@@ -6,7 +6,7 @@ using System.Windows.Forms;
 class RemoveAstra {
     [STAThread] static void Main(){
         try{
-            Process.Start(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),"/x {2E51F98C-1307-475B-885B-77F562DB7406} /norestart");
+            Process.Start(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),"/x {A236C0C0-51AD-426E-8FC1-42E5A90C6ADA} /norestart");
         }catch(Exception ex){MessageBox.Show(ex.Message,"آسترا");}
     }
 }

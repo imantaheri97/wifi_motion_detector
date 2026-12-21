@@ -8,11 +8,11 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Threading.Tasks;
-[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Iman Taheri | MIT License")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Astra Wi-Fi Motion contributors | MIT License")]
 [assembly: System.Reflection.AssemblyTitle("Astra Wi-Fi Motion")]
 [assembly: System.Reflection.AssemblyProduct("Astra Wi-Fi Motion")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 class Radio {
     [DllImport("wlanapi.dll")] static extern int WlanOpenHandle(int ver, IntPtr reserved,out int negotiated,out IntPtr handle);
@@ -71,6 +71,7 @@ class Detector {
     public readonly List<int> values=new List<int>();
     public readonly List<int> markers=new List<int>();
     int noisySteps;
+    public int eventSize;
     public int level=2, events, remaining=BaseCount, still, total, delta;
     public string lastEvent="—";
     int last=-999, candidate, quiet;
@@ -95,11 +96,11 @@ class Detector {
         if(step==0 && candidate!=0 && still==1 && quiet>=4)trigger=true;
         if(step!=0){candidate=step==1 && Limit==1?delta:0;quiet=prior;}
         if(!trigger || total-last<6)return;
-        markers.Add(total); events++; last=total;
+        eventSize=Math.Max(1,step);markers.Add(total); events++; last=total;
         lastEvent=DateTime.Now.ToString("HH:mm:ss");
     }
 }
-class Astra:Form {
+partial class Astra:Form {
     static System.Drawing.Text.PrivateFontCollection fonts=new System.Drawing.Text.PrivateFontCollection();
     static System.Reflection.Assembly assembly=typeof(Astra).Assembly;
     static Image logo;
@@ -123,7 +124,7 @@ class Astra:Form {
     void LayoutField(){
         if(surface==null)return;
         float scale=ScaleUI;
-        int top=full&&!measuring&&(demo||d.values.Count==0||d.remaining>0)?64:0;
+        int top=full&&!measuring&&(guard.Enabled||demo||d.values.Count==0||d.remaining>0)?64:0;
         surface.Bounds=full?new Rectangle(0,top,ClientSize.Width,Math.Max(1,ClientSize.Height-top)):new Rectangle((int)(ClientSize.Width*.5-500*scale),(int)(ClientSize.Height*.5-277*scale),Math.Max(1,(int)(1000*scale)),Math.Max(1,(int)(286*scale)));
     }
     void Animate(){
@@ -178,6 +179,12 @@ class Astra:Form {
     void AcceptSignal(int x){
         int before=d.events;
         d.Add(x);
+        if(!demo && !measuring){
+            lastReading=Now;
+            GuardTick();
+            if(d.events>before && (d.delta!=0 || Now-guard.Deadline>.20))
+                guard.Motion(Now,x,d.eventSize,settings);
+        }
         if(d.delta!=0){
             rippleStart=clock.Elapsed.TotalSeconds;
             if(surface!=null)surface.ripple=(float)rippleStart;
@@ -249,17 +256,25 @@ class Astra:Form {
         BackColor=Color.FromArgb(8,10,18);
         DoubleBuffered=true; ResizeRedraw=true;
         timer.Tick+=(s,e)=>{
+            GuardTick();
             if(surface==null){Poll();if(WindowState!=FormWindowState.Minimized)Invalidate();}
             else Animate();
         };
-        Resize+=(s,e)=>LayoutField();
+        Resize+=(s,e)=>{LayoutField();TrayState();};
         Shown+=(s,e)=>{
+            if(!measuring)InitGuard();
             if(softwareOnly){timer.Interval=16;timer.Start();return;}
             surface=new Aurora(clock){diagnostic=measuring};
             surface.Click+=(a,b)=>{if(full)Toggle();};
             LayoutField();Controls.Add(surface);timer.Start();
         };
-        FormClosed+=(s,e)=>{timer.Dispose();waves.Dispose();};
+        FormClosing+=(s,e)=>{
+            if(guard.Enabled && e.CloseReason==CloseReason.UserClosing)
+                e.Cancel=MessageBox.Show("با خروج از آسترا پایش نگهبان متوقف می‌شود. خارج می‌شوید؟","نگهبان",
+                    MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2,
+                    MessageBoxOptions.RightAlign|MessageBoxOptions.RtlReading)!=DialogResult.Yes;
+        };
+        FormClosed+=(s,e)=>{StopGuard();timer.Dispose();waves.Dispose();};
         KeyPreview=true;
         KeyDown+=(s,e)=>{
             if(e.KeyCode==Keys.F11 || (full&&e.KeyCode==Keys.Escape))Toggle();
@@ -280,6 +295,7 @@ class Astra:Form {
         if(full)return 4;
         float x=(p.X-ClientSize.Width/2f)/ScaleUI+500,y=(p.Y-ClientSize.Height/2f)/ScaleUI+350;
         if(y>=18 && y<=68 && x>=36 && x<=214)return 4;
+        if(y>=18 && y<=68 && x>=226 && x<=462)return 5;
         if(y>=620 && y<=674)
             for(int i=0;i<4;i++)if(x>=40+i*232&&x<260+i*232)return i;
         return -1;
@@ -288,7 +304,10 @@ class Astra:Form {
     protected override void OnMouseClick(MouseEventArgs e){
         if(e.Button!=MouseButtons.Left)return;
         switch(Hit(e.Location)){
-            case 0: demo=!demo;Reset();break;
+            case 5: ShowGuard();break;
+            case 0:
+                if(guard.Enabled){ShowGuard();break;}
+                demo=!demo;Reset();break;
             case 1:
                 try{Process.Start("ms-settings:network-wifi");}
                 catch(System.ComponentModel.Win32Exception){
@@ -345,7 +364,8 @@ class Astra:Form {
         if(full){
             float w=Math.Min(ClientSize.Width*1.14f,ClientSize.Height*2.3f),h=w*380/1080;
             if(frame!=null)Waves.Draw(g,frame,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);
-            if(!measuring&&(demo||!has||d.remaining>0))Rtl(g,demo?"نمایش آزمایشی":has?"در حال تنظیم محیط":error,ClientSize.Width-32,35,18,muted);
+            if(guard.Enabled)Rtl(g,guard.State(now),ClientSize.Width-32,35,18,guard.Watching?mint:gold,true);
+            else if(!measuring&&(demo||!has||d.remaining>0))Rtl(g,demo?"نمایش آزمایشی":has?"در حال تنظیم محیط":error,ClientSize.Width-32,35,18,muted);
             return;
         }
         if(frame!=null)Waves.Draw(g,frame,(ClientSize.Width-1000*ScaleUI)/2,ClientSize.Height*.5f-292*ScaleUI,1000*ScaleUI,352*ScaleUI);
@@ -356,6 +376,13 @@ class Astra:Form {
         using(var pen=new Pen(line))g.DrawLine(pen,812,29,812,55);
         using(var dot=new SolidBrush(demo?gold:has?mint:muted))g.FillEllipse(dot,785,38,9,9);
         Rtl(g,demo?"نمایش آزمایشی":has?"پایش زنده":"بدون اتصال",775,42,16,demo?gold:has?mint:muted,true);
+        Panel(g,226,21,236,43,hover==5?line:guard.Enabled?Color.FromArgb(24,57,58):card);
+        var accent=guard.Enabled&&!guard.Watching?gold:mint;
+        using(var shield=new Pen(accent,2)){
+            g.DrawPolygon(shield,new Point[]{new Point(437,31),new Point(447,35),new Point(445,47),new Point(437,54),new Point(429,47),new Point(427,35)});
+            g.DrawLines(shield,new Point[]{new Point(433,42),new Point(436,45),new Point(441,39)});
+        }
+        Label(g,guard.Enabled?guard.State(now):"نگهبان",326,43,16,accent,true);
         Panel(g,40,21,172,43,hover==4?line:card);
         Rtl(g,"نمای تمام‌صفحه",195,42,16,white,true);
         using(var pen=new Pen(blue,1.8f)){
@@ -366,6 +393,10 @@ class Astra:Form {
         }
         string title=!has?"اتصال برقرار نیست":d.remaining>0?"در حال تنظیم محیط":hot?"حرکت احتمالی":d.still>=100?"سیگنال ثابت است":"در حال پایش";
         string desc=!has?error:d.remaining>0?"محیط را آرام نگه دار  ·  "+Math.Ceiling(d.remaining/10.0)+" ثانیه مانده":demo?"این تصویر با داده‌های ساختگی ساخته شده است":hot?"ممکن است حرکت باعث تغییر سیگنال شده باشد":d.still>=100?"کارت وای‌فای تغییری گزارش نکرده است":"با تغییر سیگنال، موج‌های نور واکنش نشان می‌دهند";
+        if(guard.Left(now)>0){
+            title=guard.State(now);
+            desc="برای ترک محیط "+guard.Delay+" دقیقه فرصت دارید. هشدار حرکت هنوز فعال نیست.";
+        }
         Label(g,title,500,379,26,hot?gold:white,true);
         Label(g,desc,500,414,16,muted);
         if(has&&d.remaining>0){
@@ -403,9 +434,16 @@ class Astra:Form {
         }
     }
     [STAThread] static int Main(string[] args){
+        System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
         System.Threading.Thread.CurrentThread.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
         Application.EnableVisualStyles(); Assets();
+        if(args.Contains("--privacy-test")){
+            try{GuardTests.Privacy();return 0;}catch{return 12;}
+        }
         if(args.Contains("--test")){
+            try{GuardTests.Run();}catch(Exception ex){
+                System.IO.File.WriteAllText("guard-test-error.txt",ex.GetType().Name+" "+ex.Message);return 11;
+            }
             var test=new Detector();
             for(int i=0;i<160;i++)test.Add(-52);
             if(test.events!=0)return 1;
@@ -424,6 +462,7 @@ class Astra:Form {
             using(var app=new Astra())
             using(var img=new Bitmap(app.Width,app.Height)){
                 app.demo=true;
+                if(app.ActivateGuard()==null || app.guard.Enabled)return 13;
                 for(int i=0;i<445;i++)app.AcceptSignal(Sample(i));
                 app.eventStart=app.clock.Elapsed.TotalSeconds-.38;
                 app.waves.Reset();app.waves.Launch(app.eventStart,app.strength);
@@ -431,6 +470,17 @@ class Astra:Form {
                 app.demo=false;app.Reset();
                 for(int i=0;i<160;i++)app.AcceptSignal(-52);
                 app.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));img.Save("flat.png");
+                app.guard.Arm(app.Now,5);
+                app.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));img.Save("exit-test.png");
+                app.guard.Disarm();
+                // Exercise the real detector and Guardian bridge without any
+                // network transport, personal settings or live radio readings.
+                int alerts=0;
+                app.guard.Notice=(text,motion)=>{if(motion)alerts++;};
+                app.guard.Arm(app.Now-301,5);
+                app.AcceptSignal(-59);
+                if(alerts!=1)return 14;
+                app.guard.Disarm();
                 app.full=true;
                 app.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));img.Save("focus.png");
             }
@@ -443,7 +493,26 @@ class Astra:Form {
         }
         var window=new Astra{measuring=args.Contains("--gpu-test"),softwareOnly=args.Contains("--software")};
         if(args.Contains("--demo")&&!window.measuring){window.demo=true;window.Reset();}
-        Application.Run(window);
+        if(args.Contains("--background"))window.Shown+=(o,e)=>window.WindowState=FormWindowState.Minimized;
+        if(args.Contains("--guard-preview")){
+            using(var panel=new GuardPanel(window)){
+                panel.StartPosition=FormStartPosition.Manual;panel.Location=new Point(-5000,-5000);
+                panel.ShowInTaskbar=false;panel.Show();Application.DoEvents();
+                using(var img=new Bitmap(panel.Width,panel.Height)){
+                    for(int i=0;i<4;i++){
+                        panel.Tab(i);Application.DoEvents();
+                        panel.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));img.Save("guardian"+i+".png");
+                    }
+                }
+            }
+            return 0;
+        }
+        if(window.measuring){Application.Run(window);return 0;}
+        bool created;
+        using(var instance=new System.Threading.Mutex(true,@"Local\AstraWifiMotion.Guardian",out created)){
+            if(!created){MessageBox.Show("آسترا در حال اجراست. پنجره یا نماد کنار ساعت را بررسی کنید.","آسترا");return 0;}
+            Application.Run(window);
+        }
         return 0;
     }
 }
