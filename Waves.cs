@@ -56,6 +56,9 @@ sealed class Waves : IDisposable {
         }
     }
     static int Tone(double x){return (int)(247*(1-Math.Exp(-x)));}
+    public WaveState State {get;set;}
+    readonly WaveTint colors=new WaveTint();
+    double last;
     void Finish(double heat){
         Blur(2); Blur(4); Blur(3);
         for(int i=0;i<palette.Length;i++){
@@ -63,6 +66,11 @@ sealed class Waves : IDisposable {
             double r=(1-heat)*(.12*s+.07*s*s)+heat*1.5*s;
             double g=(1-heat)*(.56*s)+heat*(.23*s+.027*s*s);
             double b=(1-heat)*(1.18*s)+heat*(.016*s+.006*s*s);
+            double green=colors.green*(1-heat),gold=colors.gold*colors.Brightness;
+            double original=Math.Max(0,1-green-colors.gold-colors.silver-colors.red);
+            r=r*original+s*(green*(.012+.049*s)+gold*1.32+colors.silver*.29+colors.red*1.55);
+            g=g*original+s*(green*1.18+gold*.72+colors.silver*.32+colors.red*.044);
+            b=b*original+s*(green*(.36+.052*s)+gold*.063+colors.silver*.36+colors.red*.03);
             palette[i]=unchecked((int)0xff000000)|((8+Tone(r))<<16)|((10+Math.Min(245,Tone(g)))<<8)|(Math.Min(255,18+Tone(b)));
         }
         for(int y=0;y<H;y++){
@@ -82,6 +90,7 @@ sealed class Waves : IDisposable {
         try{Marshal.Copy(pixels,0,bits.Scan0,pixels.Length);}finally{frame.UnlockBits(bits);}
     }
     public Bitmap Render(double time,double age,double ripple,double strength){
+        colors.Step(State,time-last,time);last=time;
         Array.Clear(light,0,light.Length);Array.Clear(halo,0,halo.Length);
         double heat=age<0?0:Math.Min(1,Math.Max(0,(1.83-age)*1.95))*(1-Math.Exp(-age*26));
         double burst=heat*strength*Math.Exp(-age*3.1);

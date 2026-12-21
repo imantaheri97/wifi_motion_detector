@@ -71,6 +71,13 @@ sealed class GuardEngine {
     readonly Queue<double> recent=new Queue<double>();
     double lastSent,lastChange,missingSince;
     int count,reported;
+    public WaveState Wave(double now,bool connected){
+        if(!connected)return WaveState.Offline;
+        if(!Enabled)return WaveState.Normal;
+        if(now<Deadline)return WaveState.Exit;
+        if(!Watching)return WaveState.Offline;
+        return now-lastSent<1.65?WaveState.Alarm:WaveState.Armed;
+    }
     public Action<string,bool> Notice;
     public int Left(double now){return Enabled ? (int)Math.Max(0,Math.Ceiling(Deadline-now)) : 0;}
     public string State(double now){

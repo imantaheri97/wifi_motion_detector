@@ -1,6 +1,6 @@
 # آسترا | Wi-Fi Motion Detector
 
-[دانلود نصب‌کنندهٔ ویندوز 1.2.0](downloads/Astra-Setup-1.2.0.exe?raw=true) · [راهنمای استفاده](Guide.txt)
+[دانلود نصب‌کنندهٔ ویندوز 1.2.1](downloads/Astra-Setup-1.2.1.exe?raw=true) · [راهنمای استفاده](Guide.txt)
 
 <div dir="rtl">
 
@@ -13,7 +13,11 @@
 
 <div dir="rtl">
 
-## نگهبان در نسخهٔ 1.2.0
+## نگهبان در نسخهٔ 1.2.1
+
+![موج سبز نگهبانی فعال](guardian-green.png)
+
+رنگ موج وضعیت را نشان می‌دهد. آبی برای پایش عادی، طلایی برای فرصت خروج، سبز برای نگهبانی فعال، نارنجی برای حرکت احتمالی، قرمز برای صدور هشدار حرکتی و خاکستری برای نبود سیگنال یا انتظار نگهبان برای دادهٔ معتبر است. قرمز به معنی تحویل پیام به گوشی نیست.
 
 روی «نگهبان» در بالای پنجره کلیک کنید. قبل از خروج، یک پیام آزمایشی بفرستید و دریافت آن را روی گوشی بررسی کنید. پس از «فعال‌سازی نگهبان»، شمارش معکوس **۵ تا ۶۰ دقیقه‌ای** روی صفحه ظاهر می‌شود. در این مدت هشدار حرکتی ارسال نمی‌شود. در پایان مهلت، پایش با سیگنال معتبر و پس از تنظیم اولیه شروع می‌شود. با «لغو شمارش معکوس» می‌توانید منصرف شوید.
 
@@ -104,7 +108,7 @@ The installer is written to the **dist** directory. Run **Astra.exe --demo** for
 To render the 8-second 1080p preview at 60 fps, install the Python package `imageio-ffmpeg` and run the following in PowerShell.
 
 ~~~powershell
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:exe /define:MOVIE /optimize+ /out:Movie.exe /resource:flow.vert /resource:point.frag /resource:screen.vert /resource:light.frag Aurora.cs Movie.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:exe /define:MOVIE /optimize+ /out:Movie.exe /resource:flow.vert /resource:point.frag /resource:screen.vert /resource:light.frag Aurora.cs Movie.cs WaveTint.cs
 python movie.py
 ~~~
 

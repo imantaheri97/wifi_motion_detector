@@ -7,14 +7,14 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Reflection;
-[assembly:AssemblyVersion("1.2.0.0")]
+[assembly:AssemblyVersion("1.2.1.0")]
 [assembly:AssemblyProduct("Astra Wi-Fi Motion")]
 [assembly:AssemblyTitle("Astra Setup")]
 class Setup : Form {
     [DllImport("msi.dll",CharSet=CharSet.Unicode)] static extern int MsiQueryProductState(string code);
-    const string Old="{5E33E727-5CDE-49EE-A7F5-71FDF73F66D4}",Current="{A236C0C0-51AD-426E-8FC1-42E5A90C6ADA}";
+    const string Old="{5E33E727-5CDE-49EE-A7F5-71FDF73F66D4}",Current="{9A9D8E38-A335-46E7-A431-F032DB57783F}";
     static readonly string defaultPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Astra");
-    bool upgrading=MsiQueryProductState("{2E51F98C-1307-475B-885B-77F562DB7406}")==5 || MsiQueryProductState("{1073DF28-AC61-4B36-9919-96AB02FA203D}")==5 || MsiQueryProductState(Old)==5 || MsiQueryProductState("{FC9558AC-71CD-4A5F-A873-E7355A38E80D}")==5;
+    bool upgrading=MsiQueryProductState("{A236C0C0-51AD-426E-8FC1-42E5A90C6ADA}")==5 || MsiQueryProductState("{2E51F98C-1307-475B-885B-77F562DB7406}")==5 || MsiQueryProductState("{1073DF28-AC61-4B36-9919-96AB02FA203D}")==5 || MsiQueryProductState(Old)==5 || MsiQueryProductState("{FC9558AC-71CD-4A5F-A873-E7355A38E80D}")==5;
     bool busy,done;
     TextBox path=new TextBox();
     Button install=new Button(),browse=new Button(),cancel=new Button();

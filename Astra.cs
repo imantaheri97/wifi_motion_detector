@@ -11,8 +11,8 @@ using System.Threading.Tasks;
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Astra Wi-Fi Motion contributors | MIT License")]
 [assembly: System.Reflection.AssemblyTitle("Astra Wi-Fi Motion")]
 [assembly: System.Reflection.AssemblyProduct("Astra Wi-Fi Motion")]
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.1.0")]
 
 class Radio {
     [DllImport("wlanapi.dll")] static extern int WlanOpenHandle(int ver, IntPtr reserved,out int negotiated,out IntPtr handle);
@@ -257,6 +257,9 @@ partial class Astra:Form {
         DoubleBuffered=true; ResizeRedraw=true;
         timer.Tick+=(s,e)=>{
             GuardTick();
+            var state=guard.Wave(Now,Connected||demo||measuring);
+            waves.State=state;
+            if(surface!=null)surface.state=state;
             if(surface==null){Poll();if(WindowState!=FormWindowState.Minimized)Invalidate();}
             else Animate();
         };

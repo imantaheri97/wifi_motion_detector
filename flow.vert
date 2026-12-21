@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #version 330 compatibility
 uniform vec4 scene;    // framebuffer, time, core heat
+uniform vec4 tint;     // armed, exit, disconnected, alert
 uniform vec4 dynamics; // age, impulse, ripple amplitude, travelling wave strength
 out vec3 radiance;
 out float pin;
@@ -158,6 +159,17 @@ void main() {
     float diameter=size*p*scale;
     // Keep power constant as a small point crosses pixel boundaries.
     gl_PointSize=max(2.35,diameter);
+    // Retain the warm fronts from individual readings over the green field.
+    float level=max(max(pigment.r,pigment.g),pigment.b);
+    float cold=1.-smoothstep(.0,.42,pigment.r-pigment.b);
+    float glint=clamp(pigment.r*.93,0.,1.);
+    vec3 emerald=vec3(.004+.57*glint,1.,.16+.33*pigment.g+.46*glint);
+    vec3 amber=vec3(1.,.40+.36*pigment.g,.012+.18*glint);
+    vec3 crimson=vec3(1.,.009+.045*glint,.012+.036*glint);
+    float green=tint.x*cold;
+    pigment=pigment*max(0.,1.-green-tint.y-tint.z-tint.w)+level*(
+        green*emerald+tint.y*amber*(1.+.19*sin(2.55*t))+
+        tint.z*vec3(.23,.252,.28)+tint.w*crimson);
     radiance=pigment*energy*fade*(.75+.39*smoothstep(-190.,130.,depth))*sq(diameter/gl_PointSize);
     gl_Position=vec4(norm*2.,0.,1.);
 }

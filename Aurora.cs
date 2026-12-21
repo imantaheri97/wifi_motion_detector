@@ -139,6 +139,7 @@ sealed class Aurora : Control {
         }
     }
     public volatile string renderer;
+    public volatile WaveState state;
     void RenderLoop(IntPtr dc){
         renderer=Marshal.PtrToStringAnsi(glGetString(0x1F01));
         int field=Program("flow.vert","point.frag"),resolve=Program("screen.vert","light.frag");
@@ -148,6 +149,8 @@ sealed class Aurora : Control {
         var uniform=Fn<Set4>("glUniform4f");
         var loc=Fn<UniformLocation>("glGetUniformLocation");
         int scene=loc(field,"scene"),paramsId=loc(field,"dynamics"),tone=loc(resolve,"tone");
+        int tintId=loc(field,"tint");
+        var colors=new WaveTint();
         // Some otherwise compatible drivers omit the swap-control extension.
         var swap=wglGetProcAddress("wglSwapIntervalEXT");
         bool synced=swap!=new IntPtr(-1) && (swap.ToInt64()<0 || swap.ToInt64()>3)
@@ -189,8 +192,11 @@ sealed class Aurora : Control {
             #if MOVIE
             dt=1f/60;
             seconds=frame*dt;
-            hit=seconds>=5.85f?5.85f:seconds>=5.05f?5.05f:seconds>=1.80f?1.80f:-20;
-            small=seconds-hit;force=seconds>=5.85f?1.30f:seconds>=5.05f?.85f:1.10f;
+            state=seconds<1?WaveState.Normal:seconds<2.35?WaveState.Exit:
+                seconds<4.85?WaveState.Armed:seconds<6.3?WaveState.Alarm:
+                seconds<7.05?WaveState.Armed:WaveState.Offline;
+            hit=seconds>=4.85f?4.85f:seconds>=3.75f?3.75f:-20;
+            small=seconds-hit;force=seconds>=4.85f?1.28f:.84f;
 #endif
             if(previous!=hit){
                 previous=hit;
@@ -206,6 +212,7 @@ sealed class Aurora : Control {
             float swell=small>=0 && small<.62f?(float)(Math.Sin(small*5.067)*Math.Exp(-small*3)):0;
             pulse+=(swell-pulse)*(1-(float)Math.Exp(-dt*18));
             phase+=dt*(1+.72f*kick);
+            colors.Step(state,dt,phase);
 #if MOVIE
             if(stills!=null && Array.IndexOf(stills,frame)<0){
                 if(++frame>stills.Max()){complete=true;return;}
@@ -215,6 +222,7 @@ sealed class Aurora : Control {
             float time=(float)phase;
             bind(F,fbo);glBindTexture(T,0);glClear(0x4000);glEnable(0x0BE2);
             use(field);
+            uniform(tintId,colors.green,colors.gold,colors.silver,colors.red);
             uniform(scene,w,h,time,heat);
             uniform(paramsId,age,kick,pulse,0);
             glDrawArrays(0,0,178000);

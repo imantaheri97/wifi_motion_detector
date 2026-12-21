@@ -16,7 +16,7 @@ try {
     python package.py
     if ($LASTEXITCODE -ne 0) { throw 'MSI build failed' }
     New-Item -ItemType Directory -Force -Path dist | Out-Null
-    & $compiler /nologo /target:winexe /optimize+ /codepage:65001 /win32icon:Astra.ico /resource:work\Astra.msi,Astra.msi /out:dist\Astra-Setup-1.2.0.exe Setup.cs
+    & $compiler /nologo /target:winexe /optimize+ /codepage:65001 /win32icon:Astra.ico /resource:work\Astra.msi,Astra.msi /out:dist\Astra-Setup-1.2.1.exe Setup.cs
     if ($LASTEXITCODE) {throw 'Setup build failed'}
-    Get-FileHash dist\Astra-Setup-1.2.0.exe
+    Get-FileHash dist\Astra-Setup-1.2.1.exe
 } finally { Pop-Location }

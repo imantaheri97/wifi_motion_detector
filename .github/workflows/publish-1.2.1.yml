@@ -1,0 +1,35 @@
+name: Publish Astra Guardian
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'downloads/Astra-Setup-1.2.1.exe'
+      - '.github/workflows/publish-1.2.1.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && !github.event.repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify installer and publish from this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          file=Astra-Setup-1.2.1.exe
+          curl -fsS --retry 3 "https://raw.githubusercontent.com/$GH_REPO/$GITHUB_SHA/downloads/$file" -o "$file"
+          echo "e54352792dbcb0cc8eb7135a46b7670d8b307077d37803986a3b774b5bc7e274  $file" | sha256sum --check
+          gh release create v1.2.1 "$file" --target "$GITHUB_SHA" --title 'Astra 1.2.1 — نگهبان' --notes 'برای نصب روی ویندوز 10 و 11، فایل Astra-Setup-1.2.1.exe را دریافت کنید. نصب‌کننده امضای دیجیتال ندارد. ابتدا نسخهٔ قبلی را ببندید.
+
+          رنگ‌های نگهبان در هر دو حالت گرافیکی و سازگار فعال شدند. فرصت خروج با طلایی، نگهبانی فعال با سبز، حرکت احتمالی با نارنجی و صدور هشدار با قرمز نمایش داده می‌شود. در نبود سیگنال موج خاکستری می‌شود. رنگ قرمز تحویل پیام را تأیید نمی‌کند.
+
+          مسیرهای پیام‌رسانی به‌طور پیش‌فرض خاموش‌اند. پیش از خروج، ارسال را با حساب خود آزمایش کنید. تغییرات سیگنال ممکن است هشدار اشتباه ایجاد کنند یا حرکت را از دست بدهند. برای حفاظت از جان یا اموال به آسترا تکیه نکنید.
+
+          SHA-256
+          e54352792dbcb0cc8eb7135a46b7670d8b307077d37803986a3b774b5bc7e274'
